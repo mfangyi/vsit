@@ -6,8 +6,8 @@ import { CompositionGrid } from "./components/CompositionGrid";
 import { CanvasEditor } from "./components/CanvasEditor";
 import { AiConfigPanel } from "./components/AiConfigPanel";
 import { ImageClassifier } from "./components/ImageClassifier";
-import { COMPOSITIONS, compositionSlots, defaultWatermark, parseLayout, setCenterDefault, type ImageTransform, type LayoutData } from "./types";
-import { drawComposition } from "./render";
+import { COMPOSITIONS, compositionSlots, cropRatioFor, defaultWatermark, parseLayout, setCenterDefault, type ImageTransform, type LayoutData } from "./types";
+import { drawComposition, ensureLogoImage } from "./render";
 import { renderPoster, buildTapeRows, POSTER_ORDER, type PosterComp } from "./poster";
 import type { AiConfig, CompositionDef, ImageRecord } from "./types";
 
@@ -163,6 +163,7 @@ export function App() {
   const exportMemberCompositions = useCallback(async (memberName: string, skip: boolean): Promise<{ ok: number; skipped: number }> => {
     const res = await fetch(`/api/members/${encodeURIComponent(memberName)}/images`);
     const imgs: ImageRecord[] = await res.json();
+    await ensureLogoImage();
     // 拉取已保存布局（含水印）
     const layoutMap = new Map<string, LayoutData>();
     const exportedSet = new Set<string>();
@@ -207,7 +208,7 @@ export function App() {
 
       const maxH = Math.max(...els.map(im => im.naturalHeight), 1000);
       const cropH = maxH;
-      const cropW = Math.round(cropH * (2 / 3));
+      const cropW = Math.round(cropH * cropRatioFor(def.outputName));
       const canvas = document.createElement("canvas");
       canvas.width = cropW * 2;
       canvas.height = def.isGrid ? cropH * 2 : cropH;
@@ -318,7 +319,7 @@ export function App() {
       } catch { /* 无布局 */ }
 
       const settings = await (await fetch("/api/settings")).json();
-      const [logoImg, qrImg] = await Promise.all([loadBrandImg("/api/assets/logo"), loadBrandImg("/api/assets/qr")]);
+      const [logoImg, qrImg] = await Promise.all([ensureLogoImage(), loadBrandImg("/api/assets/qr")]);
 
       const byName = new Map(COMPOSITIONS.map(x => [x.outputName, x]));
       const order = POSTER_ORDER.map(n => byName.get(n)).filter((x): x is (typeof COMPOSITIONS)[number] => !!x);

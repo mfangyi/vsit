@@ -1,7 +1,7 @@
 ﻿// ============ Canvas 拼合编辑器 ============
 import { useState, useEffect, useRef, useCallback } from "react";
-import { DEFAULT_TRANSFORM, defaultWatermark, parseLayout, type CompositionDef, type ImageRecord, type ImageTransform, type WatermarkConfig } from "../types";
-import { drawComposition, baseScaleFor } from "../render";
+import { DEFAULT_TRANSFORM, cropRatioFor, defaultWatermark, parseLayout, type CompositionDef, type ImageRecord, type ImageTransform, type WatermarkConfig } from "../types";
+import { drawComposition, baseScaleFor, ensureLogoImage, resetLogoImage } from "../render";
 
 interface Props {
   def: CompositionDef;
@@ -26,11 +26,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/** 裁剪区域比例（宽:高 = 2:3） */
-const CROP_RATIO = 2 / 3;
-/** 显示尺寸（每格） */
+/** 显示高度（每格）；宽度按各成品图的裁剪比例计算（体态-全身 1.5:4，其余 2:3） */
 const DISP_CROP_H = 900;
-const DISP_CROP_W = Math.round(DISP_CROP_H * CROP_RATIO);
 
 export function CanvasEditor({ def, images, member, onClose, onUpdateImage, onExport }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -42,6 +39,7 @@ export function CanvasEditor({ def, images, member, onClose, onUpdateImage, onEx
   const [exported, setExported] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [dirty, setDirty] = useState(false);
+  const [logoTick, setLogoTick] = useState(0);
   const [wm, setWm] = useState<WatermarkConfig>(() => defaultWatermark(def.outputName));
   const dragRef = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null);
 
@@ -50,6 +48,8 @@ export function CanvasEditor({ def, images, member, onClose, onUpdateImage, onEx
   imagesRef.current = images;
 
   const isGrid = def.isGrid;
+  const cropRatio = cropRatioFor(def.outputName);
+  const DISP_CROP_W = Math.round(DISP_CROP_H * cropRatio);
   const canvasW = DISP_CROP_W * 2;
   const canvasH = isGrid ? DISP_CROP_H * 2 : DISP_CROP_H;
 
@@ -144,6 +144,16 @@ export function CanvasEditor({ def, images, member, onClose, onUpdateImage, onEx
     }
   }, [slots, transforms, selected, isGrid, wm]);
 
+  // 中央水印品牌 Logo：加载完成后重绘预览；素材更换时重新加载
+  useEffect(() => {
+    let alive = true;
+    const load = () => { void ensureLogoImage().then(img => { if (img && alive) setLogoTick(t => t + 1); }); };
+    load();
+    const onChanged = () => { resetLogoImage(); load(); };
+    window.addEventListener("vsit-logo-changed", onChanged);
+    return () => { alive = false; window.removeEventListener("vsit-logo-changed", onChanged); };
+  }, []);
+
   // Render display canvas
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -151,7 +161,7 @@ export function CanvasEditor({ def, images, member, onClose, onUpdateImage, onEx
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     drawAll(ctx, DISP_CROP_W, DISP_CROP_H);
-  }, [drawAll, loading, canvasW, canvasH]);
+  }, [drawAll, loading, canvasW, canvasH, logoTick]);
 
   // --- Mouse interactions ---
   const getSlotFromEvent = (e: React.MouseEvent): number => {
@@ -290,9 +300,10 @@ export function CanvasEditor({ def, images, member, onClose, onUpdateImage, onEx
   const handleExport = async () => {
     setExporting(true);
     try {
+      await ensureLogoImage();
       const maxH = Math.max(...slots.filter(s => s.img).map(s => s.img!.naturalHeight), 1000);
       const exportCropH = maxH;
-      const exportCropW = Math.round(exportCropH * CROP_RATIO);
+      const exportCropW = Math.round(exportCropH * cropRatio);
       const exportCanvas = document.createElement("canvas");
       exportCanvas.width = exportCropW * 2;
       exportCanvas.height = isGrid ? exportCropH * 2 : exportCropH;

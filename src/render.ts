@@ -4,6 +4,36 @@
 import { type ImageTransform, type WatermarkConfig } from "./types";
 
 const WM_FONT = '"Microsoft YaHei", "微软雅黑", "PingFang SC", sans-serif';
+// ---- 品牌 Logo 缓存（中央水印上方 Logo；默认内嵌素材，可经 /api/assets/logo 替换）----
+let logoImg: HTMLImageElement | null = null;
+let logoPromise: Promise<HTMLImageElement | null> | null = null;
+let logoVersion = 0;
+
+export function getLogoImage(): HTMLImageElement | null { return logoImg; }
+
+/** 确保 Logo 已加载（幂等；失败时 resolve null，不影响水印文字绘制） */
+export function ensureLogoImage(): Promise<HTMLImageElement | null> {
+  if (logoImg) return Promise.resolve(logoImg);
+  if (typeof document === "undefined") return Promise.resolve(null);
+  if (!logoPromise) {
+    logoPromise = new Promise<HTMLImageElement | null>((resolve) => {
+      const im = new Image();
+      im.onload = () => { logoImg = im; resolve(im); };
+      im.onerror = () => { logoPromise = null; resolve(null); };
+      im.src = `/api/assets/logo?v=${logoVersion}`;
+    });
+  }
+  return logoPromise;
+}
+
+/** 替换/恢复默认 Logo 素材后清缓存并广播 vsit-logo-changed，编辑器与缩略图会重新加载绘制 */
+export function resetLogoImage(): void {
+  logoImg = null;
+  logoPromise = null;
+  logoVersion++;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("vsit-logo-changed"));
+}
+
 
 /** 旋转后图片的覆盖基准缩放 */
 export function baseScaleFor(
@@ -41,6 +71,16 @@ export function drawWatermarks(
     ctx.shadowBlur = size * 0.1;
     ctx.fillText(wm.center, W / 2, H / 2);
     ctx.restore();
+    // 水印文字正上方：品牌 Logo，与中央水印文字同样的半透明度（0.30）
+    const logo = logoImg;
+    if (logo) {
+      const lh = size * 2.4;
+      const lw = lh * (logo.naturalHeight > 0 ? logo.naturalWidth / logo.naturalHeight : 1);
+      ctx.save();
+      ctx.globalAlpha = 0.3;
+      ctx.drawImage(logo, W / 2 - lw / 2, H / 2 - size * 0.62 - lh, lw, lh);
+      ctx.restore();
+    }
   }
 
   // 2. 前/后 红字 + 围度读数（偶数槽=前，奇数槽=后；2×2 网格每行都标）

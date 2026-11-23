@@ -1,10 +1,10 @@
 // ============ 成品图组合网格（Canvas 渲染，应用已保存布局 + 水印） ============
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  DEFAULT_TRANSFORM, COMPOSITIONS, compositionLabel, defaultWatermark, parseLayout,
+  DEFAULT_TRANSFORM, COMPOSITIONS, compositionLabel, cropRatioFor, defaultWatermark, parseLayout,
   type CompositionDef, type ImageRecord, type ImageTransform, type LayoutData,
 } from "../types";
-import { drawComposition } from "../render";
+import { drawComposition, ensureLogoImage, resetLogoImage } from "../render";
 
 interface Props {
   images: ImageRecord[];
@@ -30,9 +30,9 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/** 缩略图单元尺寸（2:3） */
-const CELL_W = 120;
+/** 缩略图单元高度；宽度按各成品图裁剪比例（体态-全身 1.5:4，其余 2:3） */
 const CELL_H = 180;
+const cellWOf = (def: CompositionDef) => Math.round(CELL_H * cropRatioFor(def.outputName));
 
 /** 用与编辑器/导出一致的渲染逻辑（变换 + 水印）绘制卡片预览 */
 function CompPreview({ def, images, layoutData }: {
@@ -42,6 +42,17 @@ function CompPreview({ def, images, layoutData }: {
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const slotRecords = useMemo(() => getSlots(def, images), [def, images]);
+  const [logoTick, setLogoTick] = useState(0);
+
+  // 水印 Logo 就绪/更换后重绘卡片
+  useEffect(() => {
+    let alive = true;
+    const load = () => { void ensureLogoImage().then(img => { if (img && alive) setLogoTick(t => t + 1); }); };
+    load();
+    const onChanged = () => { resetLogoImage(); load(); };
+    window.addEventListener("vsit-logo-changed", onChanged);
+    return () => { alive = false; window.removeEventListener("vsit-logo-changed", onChanged); };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,7 +67,8 @@ function CompPreview({ def, images, layoutData }: {
       if (cancelled) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
-      canvas.width = CELL_W * 2;
+      const cellW = cellWOf(def);
+      canvas.width = cellW * 2;
       canvas.height = def.isGrid ? CELL_H * 2 : CELL_H;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
@@ -76,14 +88,14 @@ function CompPreview({ def, images, layoutData }: {
       drawComposition(ctx, {
         slots,
         isGrid: def.isGrid,
-        cropW: CELL_W,
+        cropW: cellW,
         cropH: CELL_H,
         watermark: layoutData?.watermark ?? defaultWatermark(def.outputName),
         readings: slotRecords.map(r => r?.tape_reading ?? null),
       });
     })();
     return () => { cancelled = true; };
-  }, [slotRecords, layoutData, def]);
+  }, [slotRecords, layoutData, def, logoTick]);
 
   if (slotRecords.every(s => s === null)) {
     return <div className="thumb-empty">?</div>;
@@ -149,7 +161,7 @@ export function CompositionGrid({ images, member, onEdit }: Props) {
                 <div key={def.outputName}
                   className={`comp-card ${ready ? "ready" : "missing"} ${wasExported ? "exported" : ""}`}
                   onClick={() => ready && onEdit(def)}>
-                  <div className="comp-preview">
+                  <div className="comp-preview" style={{ aspectRatio: `${cellWOf(def) * 2} / ${def.isGrid ? CELL_H * 2 : CELL_H}` }}>
                     <CompPreview def={def} images={images} layoutData={layoutData} />
                   </div>
                   <div className="comp-info">

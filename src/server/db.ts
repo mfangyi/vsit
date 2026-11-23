@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite";
 import { homedir } from "os";
 import { join } from "path";
 import { mkdirSync } from "fs";
+import { DEFAULT_CENTER_TEXT, OLD_DEFAULT_CENTER_TEXT } from "../types";
 import type { AiConfig, ImageRecord } from "../types";
 
 /** 应用数据目录（SQLite + 压缩图缓存）： %LOCALAPPDATA%\vsit */
@@ -54,6 +55,10 @@ export function initDb(): Database {
       value TEXT
     );
   `);
+  // 迁移：已保存的中央水印默认文字若为旧版默认，自动升级为新默认
+  if (getSetting("watermark_center") === OLD_DEFAULT_CENTER_TEXT) {
+    setSetting("watermark_center", DEFAULT_CENTER_TEXT);
+  }
   return db;
 }
 

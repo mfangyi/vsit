@@ -1,6 +1,7 @@
 // ============ AI 配置面板 ============
 import { useState, useEffect, type FormEvent } from "react";
 import { BASE_URL_PRESETS, MODEL_PRESETS, type AiConfig } from "../types";
+import { resetLogoImage } from "../render";
 
 interface Props {
   config: AiConfig | null;
@@ -39,19 +40,6 @@ export function AiConfigPanel({ config, onSave, onTest, onDisconnect, onClose }:
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { setWmMsg((data as { error?: string }).error ?? "保存失败"); return; }
     setWmMsg((data as { updated?: number }).updated ? `已保存并更新 ${data.updated} 个成品的水印` : "已保存，新的成品图将使用此水印");
-  const uploadAsset = async (kind: "logo" | "qr", file: File) => {
-    const fd = new FormData();
-    fd.append("kind", kind);
-    fd.append("image", file);
-    const res = await fetch("/api/assets", { method: "POST", body: fd });
-    if (res.ok) setAssetVer(v => v + 1);
-    else alert((await res.json().catch(() => ({})))?.error ?? "上传失败");
-  };
-
-  const resetAsset = async (kind: "logo" | "qr") => {
-    await fetch(`/api/assets/${kind}`, { method: "DELETE" });
-    setAssetVer(v => v + 1);
-  };
     window.dispatchEvent(new Event("vsit-center-changed"));
   };
 
@@ -60,13 +48,14 @@ export function AiConfigPanel({ config, onSave, onTest, onDisconnect, onClose }:
     fd.append("kind", kind);
     fd.append("image", file);
     const res = await fetch("/api/assets", { method: "POST", body: fd });
-    if (res.ok) setAssetVer(v => v + 1);
+    if (res.ok) { setAssetVer(v => v + 1); if (kind === "logo") resetLogoImage(); }
     else alert((await res.json().catch(() => ({})))?.error ?? "上传失败");
   };
 
   const resetAsset = async (kind: "logo" | "qr") => {
     await fetch(`/api/assets/${kind}`, { method: "DELETE" });
     setAssetVer(v => v + 1);
+    if (kind === "logo") resetLogoImage();
   };
   const [error, setError] = useState("");
 

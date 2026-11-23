@@ -1,7 +1,7 @@
 ﻿// ============ 长图海报渲染 ============
 // 统一坐标方案：ctx.scale(SCALE) 一次，后续全部使用逻辑坐标 / 逻辑字号
 import { drawComposition } from "./render";
-import { DEFAULT_STORE_NAME, type CompositionDef, type ImageRecord, type ImageTransform, type WatermarkConfig } from "./types";
+import { cropRatioFor, DEFAULT_STORE_NAME, type CompositionDef, type ImageRecord, type ImageTransform, type WatermarkConfig } from "./types";
 
 const FONT = '"Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif';
 
@@ -9,8 +9,12 @@ const W = 1080;              // 逻辑宽
 const PAD = 48;
 const COL_GAP = 16;
 const COL_W = (W - PAD * 2 - COL_GAP) / 2;        // 484
-const SIDE_H = Math.round(COL_W * 3 / 4);          // 363，4:3 成品
 const GRID_H = Math.round(COL_W * 3 / 2);          // 726，2×2 成品
+
+/** 单卡高度：2×2 网格固定；左右拼合 = 卡宽 × (1 / 单图裁剪比例)（全身 3:4 → 645，其余 4:3 → 363） */
+function compH(c: PosterComp): number {
+  return c.isGrid ? GRID_H : Math.round(COL_W / 2 / cropRatioFor(c.def.outputName));
+}
 const ROW_GAP = 20;
 const SCALE = 2;
 
@@ -48,7 +52,7 @@ function flowRows(items: PosterComp[]) {
   const rows: { pair: PosterComp[]; h: number }[] = [];
   for (let i = 0; i < items.length; i += 2) {
     const pair = items.slice(i, i + 2);
-    rows.push({ pair, h: pair.some(c => c.isGrid) ? GRID_H : SIDE_H });
+    rows.push({ pair, h: Math.max(...pair.map(compH)) });
   }
   return rows;
 }
@@ -82,7 +86,7 @@ function drawFlow(ctx: CanvasRenderingContext2D, items: PosterComp[], y: number)
   for (const row of flowRows(items)) {
     row.pair.forEach((c, i) => {
       const x = PAD + i * (COL_W + COL_GAP);
-      const h = c.isGrid ? GRID_H : SIDE_H;
+      const h = compH(c);
       ctx.save();
       ctx.translate(x, y);
       ctx.fillStyle = C.card;

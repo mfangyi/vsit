@@ -44,6 +44,14 @@ export const COMPOSITIONS: CompositionDef[] = [
   { outputName: "围度-手臂",         inputParts: ["围度-手臂-左", "围度-手臂-右"], isGrid: true },
 ];
 
+/** 单图裁剪宽高比：体态-全身 = 1.5:4（拼合后 3:4 纵图），其余 = 2:3（拼合后 4:3 横图） */
+export const CROP_RATIO_SIDE = 2 / 3;
+export const CROP_RATIO_FULLBODY = 1.5 / 4;
+
+export function cropRatioFor(outputName: string): number {
+  return outputName.startsWith("体态-全身") ? CROP_RATIO_FULLBODY : CROP_RATIO_SIDE;
+}
+
 /** 图片记录（对应 images 表） */
 export interface ImageRecord {
   id: number;
@@ -100,7 +108,9 @@ export interface WatermarkConfig {
   title: string;  // 底部中央白色标题
 }
 
-export const DEFAULT_CENTER_TEXT = "静沐瑜伽|十天维密训练营";
+export const DEFAULT_CENTER_TEXT = "静沐瑜伽|维密训练营";
+/** 旧版默认中央水印文字（迁移用：已保存设置/布局若匹配旧文字，自动升级为新默认） */
+export const OLD_DEFAULT_CENTER_TEXT = "静沐瑜伽|十天维密训练营";
 export const DEFAULT_STORE_NAME = "静沐瑜伽·普拉提馆";
 export const DEFAULT_POSTER_ADDRESS = "人和莱茵鹭湖F号楼超市商场3楼367号商铺";
 export const DEFAULT_POSTER_PHONE = "16607715619";
@@ -169,6 +179,8 @@ export function parseLayout(raw: string | null | undefined, slotCount?: number, 
         transforms: obj.transforms as ImageTransform[],
         watermark: (() => {
           const base = { ...defaultWatermark(outputName ?? ""), ...obj.watermark };
+          // 旧默认中央水印文字自动迁移为新默认（用户自定义的文字不受影响）
+          if (base.center === OLD_DEFAULT_CENTER_TEXT) base.center = appDefaults.center;
           // 旧默认标题自动迁移为新默认（用户自定义的标题不受影响）
           if (outputName && OLD_DEFAULT_TITLES.has(base.title)) {
             base.title = compositionLabel(outputName);
