@@ -9,6 +9,50 @@ let logoImg: HTMLImageElement | null = null;
 let logoPromise: Promise<HTMLImageElement | null> | null = null;
 let logoVersion = 0;
 
+/** 中央水印文字填充色：跟随 Logo 主色（同为 0.30 半透明）；Logo 未加载/提取失败时为白色 */
+const LOGO_FILL_DEFAULT = "rgba(255,255,255,0.30)";
+let logoCenterFill = LOGO_FILL_DEFAULT;
+
+/** 提取 Logo 主色：降采样后按 16 级量化统计不透明像素，优先饱和度高且占比大的颜色，排除近白/近黑背景色 */
+function extractLogoAccent(img: HTMLImageElement): string | null {
+  try {
+    const n = 48;
+    const c = document.createElement("canvas");
+    c.width = n; c.height = n;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    if (!x) return null;
+    x.drawImage(img, 0, 0, n, n);
+    const d = x.getImageData(0, 0, n, n).data;
+    const buckets = new Map<number, { r: number; g: number; b: number; n: number }>();
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3];
+      if (a === undefined || a < 200) continue;
+      const r = d[i] ?? 0, g = d[i + 1] ?? 0, b = d[i + 2] ?? 0;
+      const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+      const cur = buckets.get(key);
+      if (cur) { cur.r += r; cur.g += g; cur.b += b; cur.n += 1; }
+      else buckets.set(key, { r, g, b, n: 1 });
+    }
+    let best: { R: number; G: number; B: number } | null = null;
+    let bestScore = 0;
+    let fallback: { R: number; G: number; B: number } | null = null;
+    let fallbackCount = 0;
+    for (const v of buckets.values()) {
+      const R = v.r / v.n, G = v.g / v.n, B = v.b / v.n;
+      if (v.n > fallbackCount) { fallbackCount = v.n; fallback = { R, G, B }; }
+      const mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+      if (mn > 235 || mx < 30) continue; // 近白/近黑视为 Logo 底色，不作主色
+      const score = v.n * (1 + (mx - mn) / 255); // 同占比下优先鲜艳色
+      if (score > bestScore) { bestScore = score; best = { R, G, B }; }
+    }
+    const pick = best ?? fallback;
+    if (!pick || fallbackCount < 4) return null;
+    return `rgba(${Math.round(pick.R)},${Math.round(pick.G)},${Math.round(pick.B)},0.30)`;
+  } catch {
+    return null;
+  }
+}
+
 export function getLogoImage(): HTMLImageElement | null { return logoImg; }
 
 /** 确保 Logo 已加载（幂等；失败时 resolve null，不影响水印文字绘制） */
@@ -18,7 +62,7 @@ export function ensureLogoImage(): Promise<HTMLImageElement | null> {
   if (!logoPromise) {
     logoPromise = new Promise<HTMLImageElement | null>((resolve) => {
       const im = new Image();
-      im.onload = () => { logoImg = im; resolve(im); };
+      im.onload = () => { logoImg = im; logoCenterFill = extractLogoAccent(im) ?? LOGO_FILL_DEFAULT; resolve(im); };
       im.onerror = () => { logoPromise = null; resolve(null); };
       im.src = `/api/assets/logo?v=${logoVersion}`;
     });
@@ -30,6 +74,7 @@ export function ensureLogoImage(): Promise<HTMLImageElement | null> {
 export function resetLogoImage(): void {
   logoImg = null;
   logoPromise = null;
+  logoCenterFill = LOGO_FILL_DEFAULT;
   logoVersion++;
   if (typeof window !== "undefined") window.dispatchEvent(new Event("vsit-logo-changed"));
 }
@@ -66,7 +111,7 @@ export function drawWatermarks(
     ctx.font = `bold ${size}px ${WM_FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(255,255,255,0.30)";
+    ctx.fillStyle = logoCenterFill; // 与 Logo 主色一致（未加载时白色）
     ctx.shadowColor = "rgba(0,0,0,0.22)";
     ctx.shadowBlur = size * 0.1;
     ctx.fillText(wm.center, W / 2, H / 2);
