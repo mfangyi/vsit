@@ -122,17 +122,18 @@ export function drawWatermarks(
       ctx.shadowBlur = badgeSize * 0.08;
       ctx.fillText(text, x, y);
     }
-    // 围度读数：标在该张图片下方居中，字号与底部标题一致
+    // 围度读数：水平居中、纵向 0.618（黄金分割）处，字号略大于底部标题
     const reading = readings?.[i];
     if (reading != null) {
       const txt = `${parseFloat(reading.toFixed(1))}cm`;
-      ctx.font = `bold ${titleSize}px ${WM_FONT}`;
+      const readingSize = titleSize * 1.25;
+      ctx.font = `bold ${readingSize}px ${WM_FONT}`;
       ctx.fillStyle = "rgba(224,32,32,0.92)";
       ctx.shadowColor = "rgba(0,0,0,0.35)";
-      ctx.shadowBlur = titleSize * 0.08;
+      ctx.shadowBlur = readingSize * 0.08;
       ctx.textAlign = "center";
-      ctx.textBaseline = "bottom";
-      ctx.fillText(txt, (i % 2) * cellW + cellW / 2, (isGrid ? Math.floor(i / 2) + 1 : 1) * cellH - pad);
+      ctx.textBaseline = "middle";
+      ctx.fillText(txt, (i % 2) * cellW + cellW / 2, (isGrid ? Math.floor(i / 2) : 0) * cellH + cellH * 0.618);
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
     }
