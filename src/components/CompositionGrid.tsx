@@ -4,7 +4,7 @@ import {
   DEFAULT_TRANSFORM, COMPOSITIONS, compositionLabel, cropRatioFor, defaultWatermark, parseLayout,
   type CompositionDef, type ImageRecord, type ImageTransform, type LayoutData,
 } from "../types";
-import { drawComposition, ensureLogoImage, resetLogoImage } from "../render";
+import { drawComposition, ensureLogoImage, resetLogoImage, clampTransform } from "../render";
 
 interface Props {
   images: ImageRecord[];
@@ -83,7 +83,7 @@ function CompPreview({ def, images, layoutData }: {
           cy: r.crop_y ?? 0.5,
           rotation: r.crop_rotation || 0,
         };
-        return { img, transform: t };
+        return { img, transform: clampTransform(t, img.naturalWidth, img.naturalHeight, cellW, CELL_H) };
       });
       drawComposition(ctx, {
         slots,

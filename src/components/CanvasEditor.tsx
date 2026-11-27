@@ -1,7 +1,7 @@
 ﻿// ============ Canvas 拼合编辑器 ============
 import { useState, useEffect, useRef, useCallback } from "react";
 import { DEFAULT_TRANSFORM, cropRatioFor, defaultWatermark, parseLayout, type CompositionDef, type ImageRecord, type ImageTransform, type WatermarkConfig } from "../types";
-import { drawComposition, baseScaleFor, ensureLogoImage, resetLogoImage } from "../render";
+import { drawComposition, ensureLogoImage, resetLogoImage, clampTransform as sharedClampTransform } from "../render";
 
 interface Props {
   def: CompositionDef;
@@ -108,22 +108,9 @@ export function CanvasEditor({ def, images, member, onClose, onUpdateImage, onEx
   }, [def.outputName, member]);
 
 
-  /** 精确钳制：裁剪窗口（含旋转包围盒）必须完全落在图片内，不允许白边 */
-  const clampTransform = (t: ImageTransform, iw: number, ih: number): ImageTransform => {
-    const rad = (t.rotation * Math.PI) / 180;
-    const cos = Math.abs(Math.cos(rad));
-    const sin = Math.abs(Math.sin(rad));
-    const s = baseScaleFor(t.rotation, iw, ih, DISP_CROP_W, DISP_CROP_H) * t.zoom;
-    const hw = (DISP_CROP_W * cos + DISP_CROP_H * sin) / (2 * s);
-    const hh = (DISP_CROP_W * sin + DISP_CROP_H * cos) / (2 * s);
-    let cx = t.cx * iw;
-    let cy = t.cy * ih;
-    const minX = Math.min(hw, iw / 2), maxX = Math.max(iw - hw, iw / 2);
-    const minY = Math.min(hh, ih / 2), maxY = Math.max(ih - hh, ih / 2);
-    cx = Math.max(minX, Math.min(maxX, cx));
-    cy = Math.max(minY, Math.min(maxY, cy));
-    return { ...t, cx: cx / iw, cy: cy / ih };
-  };
+  /** 精确钳制（委托共享实现，与卡片缩略图/一键导出/海报完全一致） */
+  const clampTransform = (t: ImageTransform, iw: number, ih: number): ImageTransform =>
+    sharedClampTransform(t, iw, ih, DISP_CROP_W, DISP_CROP_H);
 
   // Draw function（共享渲染：预览/导出/卡片缩略图同一份代码）
   const drawAll = useCallback((ctx: CanvasRenderingContext2D, cropW: number, cropH: number) => {

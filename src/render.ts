@@ -70,6 +70,26 @@ export function baseScaleFor(
   return Math.max(cropW / bboxW, cropH / bboxH);
 }
 
+/** 精确钳制：裁剪窗口（含旋转包围盒）必须完全落在图片内，不允许白边。
+ *  归一化坐标下与分辨率无关，只取决于 cropW:cropH 比例 —— 编辑器/卡片缩略图/一键导出/海报共用，保证所见即所得 */
+export function clampTransform(
+  t: ImageTransform, iw: number, ih: number, cropW: number, cropH: number,
+): ImageTransform {
+  const rad = (t.rotation * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(rad));
+  const sin = Math.abs(Math.sin(rad));
+  const s = baseScaleFor(t.rotation, iw, ih, cropW, cropH) * t.zoom;
+  const hw = (cropW * cos + cropH * sin) / (2 * s);
+  const hh = (cropW * sin + cropH * cos) / (2 * s);
+  let cx = t.cx * iw;
+  let cy = t.cy * ih;
+  const minX = Math.min(hw, iw / 2), maxX = Math.max(iw - hw, iw / 2);
+  const minY = Math.min(hh, ih / 2), maxY = Math.max(ih - hh, ih / 2);
+  cx = Math.max(minX, Math.min(maxX, cx));
+  cy = Math.max(minY, Math.min(maxY, cy));
+  return { ...t, cx: cx / iw, cy: cy / ih };
+}
+
 /** 水印：中央半透明 + 前/后红字 + 底部白色标题（尺寸按画布比例，预览与导出一致） */
 export function drawWatermarks(
   ctx: CanvasRenderingContext2D,

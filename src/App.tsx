@@ -7,7 +7,7 @@ import { CanvasEditor } from "./components/CanvasEditor";
 import { AiConfigPanel } from "./components/AiConfigPanel";
 import { ImageClassifier } from "./components/ImageClassifier";
 import { COMPOSITIONS, compositionSlots, cropRatioFor, defaultWatermark, parseLayout, setCenterDefault, type ImageTransform, type LayoutData } from "./types";
-import { drawComposition, ensureLogoImage } from "./render";
+import { drawComposition, ensureLogoImage, clampTransform } from "./render";
 import { renderPoster, buildTapeRows, POSTER_ORDER, type PosterComp } from "./poster";
 import type { AiConfig, CompositionDef, ImageRecord } from "./types";
 
@@ -215,7 +215,7 @@ export function App() {
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("Canvas 不可用");
       drawComposition(ctx, {
-        slots: els.map((img, i) => ({ img, transform: transforms[i]! })),
+        slots: els.map((img, i) => ({ img, transform: clampTransform(transforms[i]!, img.naturalWidth, img.naturalHeight, cropW, cropH) })),
         isGrid: def.isGrid,
         cropW, cropH,
         watermark,
@@ -347,7 +347,7 @@ export function App() {
           });
         comps.push({
           def,
-          slots: els.map((img, i) => ({ img, transform: transforms[i]! })),
+          slots: els.map((img, i) => ({ img, transform: clampTransform(transforms[i]!, img.naturalWidth, img.naturalHeight, cropRatioFor(def.outputName) * 1000, 1000) })),
           watermark: ld?.watermark ?? defaultWatermark(def.outputName),
           readings: slotRecs.map(r => r!.tape_reading ?? null),
           isGrid: def.isGrid,
