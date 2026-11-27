@@ -215,7 +215,7 @@ export function CanvasEditor({ def, images, member, onClose, onUpdateImage, onEx
     const t = transforms[selected];
     if (!t) return;
     const factor = e.deltaY < 0 ? 1.03 : 0.97;
-    updateTransform(selected, { zoom: Math.max(1, Math.min(10, t.zoom * factor)) });
+    updateTransform(selected, { zoom: Math.max(1, Math.min(1.5, t.zoom * factor)) });
   };
 
   useEffect(() => {
@@ -385,7 +385,7 @@ export function CanvasEditor({ def, images, member, onClose, onUpdateImage, onEx
             <>
               <div className="control-item">
                 <label>缩放 <strong>{selectedTransform.zoom.toFixed(2)}x</strong></label>
-                <input type="range" min={1} max={5} step={0.01}
+                <input type="range" min={1} max={1.5} step={0.01}
                   value={selectedTransform.zoom}
                   onChange={e => updateTransform(selected, { zoom: parseFloat(e.target.value) })} />
               </div>
