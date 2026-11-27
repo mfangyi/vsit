@@ -9,49 +9,25 @@ let logoImg: HTMLImageElement | null = null;
 let logoPromise: Promise<HTMLImageElement | null> | null = null;
 let logoVersion = 0;
 
-/** 中央水印文字填充色：跟随 Logo 主色（同为 0.30 半透明）；Logo 未加载/提取失败时为白色 */
-const LOGO_FILL_DEFAULT = "rgba(255,255,255,0.30)";
-let logoCenterFill = LOGO_FILL_DEFAULT;
-
-/** 提取 Logo 主色：降采样后按 16 级量化统计不透明像素，优先饱和度高且占比大的颜色，排除近白/近黑背景色 */
-function extractLogoAccent(img: HTMLImageElement): string | null {
+/** Logo 白色剪影缓存：中央水印与 Logo 统一白色半透明 */
+let logoWhiteCanvas: HTMLCanvasElement | null = null;
+function getLogoWhite(): HTMLCanvasElement | null {
+  if (logoWhiteCanvas) return logoWhiteCanvas;
+  if (!logoImg || typeof document === "undefined") return null;
   try {
-    const n = 48;
     const c = document.createElement("canvas");
-    c.width = n; c.height = n;
-    const x = c.getContext("2d", { willReadFrequently: true });
+    c.width = logoImg.naturalWidth; c.height = logoImg.naturalHeight;
+    const x = c.getContext("2d");
     if (!x) return null;
-    x.drawImage(img, 0, 0, n, n);
-    const d = x.getImageData(0, 0, n, n).data;
-    const buckets = new Map<number, { r: number; g: number; b: number; n: number }>();
-    for (let i = 0; i < d.length; i += 4) {
-      const a = d[i + 3];
-      if (a === undefined || a < 200) continue;
-      const r = d[i] ?? 0, g = d[i + 1] ?? 0, b = d[i + 2] ?? 0;
-      const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
-      const cur = buckets.get(key);
-      if (cur) { cur.r += r; cur.g += g; cur.b += b; cur.n += 1; }
-      else buckets.set(key, { r, g, b, n: 1 });
-    }
-    let best: { R: number; G: number; B: number } | null = null;
-    let bestScore = 0;
-    let fallback: { R: number; G: number; B: number } | null = null;
-    let fallbackCount = 0;
-    for (const v of buckets.values()) {
-      const R = v.r / v.n, G = v.g / v.n, B = v.b / v.n;
-      if (v.n > fallbackCount) { fallbackCount = v.n; fallback = { R, G, B }; }
-      const mx = Math.max(R, G, B), mn = Math.min(R, G, B);
-      if (mn > 235 || mx < 30) continue; // 近白/近黑视为 Logo 底色，不作主色
-      const score = v.n * (1 + (mx - mn) / 255); // 同占比下优先鲜艳色
-      if (score > bestScore) { bestScore = score; best = { R, G, B }; }
-    }
-    const pick = best ?? fallback;
-    if (!pick || fallbackCount < 4) return null;
-    return `rgba(${Math.round(pick.R)},${Math.round(pick.G)},${Math.round(pick.B)},0.30)`;
-  } catch {
-    return null;
-  }
+    x.drawImage(logoImg, 0, 0);
+    x.globalCompositeOperation = "source-in";
+    x.fillStyle = "#fff";
+    x.fillRect(0, 0, c.width, c.height);
+    logoWhiteCanvas = c;
+  } catch { return null; }
+  return logoWhiteCanvas;
 }
+
 
 export function getLogoImage(): HTMLImageElement | null { return logoImg; }
 
@@ -62,7 +38,7 @@ export function ensureLogoImage(): Promise<HTMLImageElement | null> {
   if (!logoPromise) {
     logoPromise = new Promise<HTMLImageElement | null>((resolve) => {
       const im = new Image();
-      im.onload = () => { logoImg = im; logoCenterFill = extractLogoAccent(im) ?? LOGO_FILL_DEFAULT; resolve(im); };
+      im.onload = () => { logoImg = im; logoWhiteCanvas = null; resolve(im); };
       im.onerror = () => { logoPromise = null; resolve(null); };
       im.src = `/api/assets/logo?v=${logoVersion}`;
     });
@@ -74,7 +50,7 @@ export function ensureLogoImage(): Promise<HTMLImageElement | null> {
 export function resetLogoImage(): void {
   logoImg = null;
   logoPromise = null;
-  logoCenterFill = LOGO_FILL_DEFAULT;
+  logoWhiteCanvas = null;
   logoVersion++;
   if (typeof window !== "undefined") window.dispatchEvent(new Event("vsit-logo-changed"));
 }
@@ -111,16 +87,16 @@ export function drawWatermarks(
     ctx.font = `bold ${size}px ${WM_FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = logoCenterFill; // 与 Logo 主色一致（未加载时白色）
+    ctx.fillStyle = "rgba(255,255,255,0.30)";
     ctx.shadowColor = "rgba(0,0,0,0.22)";
     ctx.shadowBlur = size * 0.1;
     ctx.fillText(wm.center, W / 2, H / 2);
     ctx.restore();
-    // 水印文字正上方：品牌 Logo，与中央水印文字同样的半透明度（0.30）
-    const logo = logoImg;
+    // 水印文字正上方：品牌 Logo（白色剪影），与中央水印文字同为白色半透明（0.30）
+    const logo = getLogoWhite();
     if (logo) {
       const lh = size * 2.4;
-      const lw = lh * (logo.naturalHeight > 0 ? logo.naturalWidth / logo.naturalHeight : 1);
+      const lw = lh * (logo.height > 0 ? logo.width / logo.height : 1);
       ctx.save();
       ctx.globalAlpha = 0.3;
       ctx.drawImage(logo, W / 2 - lw / 2, H / 2 - size * 0.62 - lh, lw, lh);
@@ -130,7 +106,7 @@ export function drawWatermarks(
 
   // 2. 前/后 红字 + 围度读数（偶数槽=前，奇数槽=后；2×2 网格每行都标）
   const pad = cellH * 0.035;
-  const badgeSize = cellH * 0.085;
+  const badgeSize = cellH * 0.055; // 前/后红字（缩小后）
   const cells = isGrid ? 4 : 2;
   ctx.save();
   ctx.textAlign = "left";
@@ -146,7 +122,7 @@ export function drawWatermarks(
       ctx.shadowBlur = badgeSize * 0.08;
       ctx.fillText(text, x, y);
     }
-    // 围度读数：标在 前/后 字的下一行，字号与底部标题一致
+    // 围度读数：标在该张图片下方居中，字号与底部标题一致
     const reading = readings?.[i];
     if (reading != null) {
       const txt = `${parseFloat(reading.toFixed(1))}cm`;
@@ -154,7 +130,11 @@ export function drawWatermarks(
       ctx.fillStyle = "rgba(224,32,32,0.92)";
       ctx.shadowColor = "rgba(0,0,0,0.35)";
       ctx.shadowBlur = titleSize * 0.08;
-      ctx.fillText(txt, x, y + badgeSize + titleSize * 0.2);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(txt, (i % 2) * cellW + cellW / 2, (isGrid ? Math.floor(i / 2) + 1 : 1) * cellH - pad);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
     }
   }
   ctx.restore();
