@@ -133,7 +133,7 @@ export function drawWatermarks(
       ctx.shadowBlur = readingSize * 0.08;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(txt, (i % 2) * cellW + cellW / 2, (isGrid ? Math.floor(i / 2) : 0) * cellH + cellH * 0.618);
+      ctx.fillText(txt, (i % 2) * cellW + cellW / 2, (isGrid ? Math.floor(i / 2) : 0) * cellH + cellH * 0.809);
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
     }
