@@ -82,9 +82,9 @@ export function drawWatermarks(
   const cellH = isGrid ? H / 2 : H;
   const titleSize = H * (isGrid ? 0.032 : 0.048);
 
-  // 1. 中央半透明水印（宋体）
+  // 1. 中央半透明水印（宋体，略小于底部标题；Logo 随文字尺寸联动）
   if (wm.center) {
-    const size = titleSize;
+    const size = titleSize * 0.85;
     ctx.save();
     ctx.font = `bold ${size}px ${WM_FONT_SONG}`;
     ctx.textAlign = "center";
