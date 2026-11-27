@@ -4,6 +4,8 @@
 import { type ImageTransform, type WatermarkConfig } from "./types";
 
 const WM_FONT = '"Microsoft YaHei", "微软雅黑", "PingFang SC", sans-serif';
+/** 中央水印专用宋体 */
+const WM_FONT_SONG = '"宋体", "SimSun", serif';
 // ---- 品牌 Logo 缓存（中央水印上方 Logo；默认内嵌素材，可经 /api/assets/logo 替换）----
 let logoImg: HTMLImageElement | null = null;
 let logoPromise: Promise<HTMLImageElement | null> | null = null;
@@ -80,11 +82,11 @@ export function drawWatermarks(
   const cellH = isGrid ? H / 2 : H;
   const titleSize = H * (isGrid ? 0.032 : 0.048);
 
-  // 1. 中央半透明水印
+  // 1. 中央半透明水印（宋体）
   if (wm.center) {
     const size = titleSize;
     ctx.save();
-    ctx.font = `bold ${size}px ${WM_FONT}`;
+    ctx.font = `bold ${size}px ${WM_FONT_SONG}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "rgba(255,255,255,0.30)";
