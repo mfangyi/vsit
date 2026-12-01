@@ -94,11 +94,11 @@ export interface ClassifyResult {
 
 /** 快捷输入预设 */
 export const BASE_URL_PRESETS = [
-  "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+  "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
   "https://tokenhub.tencentmaas.com/v1",
 ];
 
-export const MODEL_PRESETS = ["qwen3.8-flash", "glm-5.3-flash"];
+export const MODEL_PRESETS = ["qwen3.8-flash", "hy4-flash"];
 
 /** 成品图水印文字（微软雅黑，可在编辑器中修改） */
 export interface WatermarkConfig {

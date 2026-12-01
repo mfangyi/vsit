@@ -141,10 +141,10 @@ AI 对每张原图识别出以下 19 个分类之一：
 
 - 网页中可配置 `base_url`、`model`、`api_key`
 - 快捷输入预设（点击即填入）：
-  - base_url: `https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`
+  - base_url: `https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1`
   - base_url: `https://tokenhub.tencentmaas.com/v1`
   - model: `qwen3.8-flash`
-  - model: `glm-5.3-flash`
+  - model: `hy4-flash`
 - "测试连接"：发送简单请求验证 API 可用性
 - "断开连接"：清空 ai_config 表，仅图片编辑功能可用
 - 配置存入 SQLite 持久化，直至下次修改
