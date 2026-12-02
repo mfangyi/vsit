@@ -109,7 +109,7 @@ export function AiConfigPanel({ config, onSave, onTest, onDisconnect, onClose }:
               {BASE_URL_PRESETS.map(url => (
                 <button key={url} type="button" className="preset-btn"
                   onClick={() => setBaseUrl(url)} title={url}>
-                  {url.includes("aliyun") ? "阿里云" : "腾讯"} ▸
+                  {url.includes("qianwen") || url.includes("aliyun") ? "阿里千问" : "腾讯"} ▸
                 </button>
               ))}
             </div>
