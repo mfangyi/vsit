@@ -214,8 +214,9 @@ export function CanvasEditor({ def, images, member, onClose, onUpdateImage, onEx
     e.preventDefault();
     const t = transforms[selected];
     if (!t) return;
-    const factor = e.deltaY < 0 ? 1.03 : 0.97;
-    updateTransform(selected, { zoom: Math.max(1, Math.min(1.5, t.zoom * factor)) });
+    const step = e.deltaY < 0 ? 0.01 : -0.01;
+    const zoom = Math.round((t.zoom + step) * 100) / 100;
+    updateTransform(selected, { zoom: Math.max(1, Math.min(1.5, zoom)) });
   };
 
   useEffect(() => {
